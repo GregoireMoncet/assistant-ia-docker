@@ -3,6 +3,7 @@ services:
     image: ollama/ollama
     volumes:
       - ollama-data:/root/.ollama
+    
 
   web:
     build: ./web
