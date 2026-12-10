@@ -3,7 +3,12 @@ services:
     image: ollama/ollama
     volumes:
       - ollama-data:/root/.ollama
-    
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
 
   web:
     build: ./web
@@ -14,8 +19,8 @@ services:
       - MODEL=llama3.2:1b
       - SYSTEM_PROMPT=Tu es un assistant de révision pour étudiants. Réponds toujours en français, de façon concise, en 3 phrases maximum.
     depends_on:
-      - ollama
-
+      ollama:
+        condition: service_healthy
 
 volumes:
   ollama-data:
