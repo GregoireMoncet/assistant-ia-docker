@@ -17,13 +17,32 @@ for m in st.session_state.msgs:
 if prompt := st.chat_input("Posez votre question"):
     st.session_state.msgs.append({"role": "user", "content": prompt})
     st.chat_message("user").write(prompt)
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + st.session_state.msgs  
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + st.session_state.msgs
+    answer = None
+    erreur = None
     with st.spinner("Réflexion..."):
-        r = requests.post(
-            f"{OLLAMA}/api/chat",
-            json={"model": MODEL, "messages": messages, "stream": False},
-            timeout=300,
-        )
-        answer = r.json()["message"]["content"]
-    st.session_state.msgs.append({"role": "assistant", "content": answer})
-    st.chat_message("assistant").write(answer)
+        try:
+            r = requests.post(
+                f"{OLLAMA}/api/chat",
+                json={"model": MODEL, "messages": messages, "stream": False},
+                timeout=300,
+            )
+            data = r.json()
+            if "error" in data:
+                erreur = (
+                    f"Ollama a renvoyé une erreur : {data['error']}. "
+                    f"Si le modèle est absent, lancez : docker compose exec ollama ollama pull {MODEL}"
+                )
+            else:
+                answer = data["message"]["content"]
+        except requests.exceptions.ConnectionError:
+            erreur = "Impossible de joindre le serveur Ollama. Vérifiez qu'il tourne : docker compose start ollama"
+        except requests.exceptions.Timeout:
+            erreur = "Ollama met trop de temps à répondre. Réessayez dans un instant."
+
+    if erreur:
+        st.session_state.msgs.pop()
+        st.error(erreur)
+    else:
+        st.session_state.msgs.append({"role": "assistant", "content": answer})
+        st.chat_message("assistant").write(answer)
